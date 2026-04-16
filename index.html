@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BMI 計算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+  </head>
+  <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <main class="w-full max-w-lg">
+      <section class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
+        <header class="mb-6">
+          <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 flex items-center gap-2">
+            <i class="fa-solid fa-heart-pulse text-blue-600"></i>
+            BMI 計算器
+          </h1>
+          <p class="mt-2 text-sm text-gray-600">輸入身高與體重，立即得到健康狀態評估。</p>
+        </header>
+
+        <form id="bmiForm" class="space-y-4" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="heightCm" class="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-ruler-vertical text-blue-600"></i>
+                身高 (cm)
+              </label>
+              <input
+                id="heightCm"
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                min="0"
+                placeholder="例如：170"
+                class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                autocomplete="off"
+              />
+            </div>
+            <div>
+              <label for="weightKg" class="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-weight-scale text-blue-600"></i>
+                體重 (kg)
+              </label>
+              <input
+                id="weightKg"
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                min="0"
+                placeholder="例如：65"
+                class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
+          <p id="errorMessage" class="text-red-600 text-sm hidden flex items-center gap-2" role="alert">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="errorMessageText"></span>
+          </p>
+
+          <button
+            id="calcBtn"
+            type="submit"
+            class="w-full mt-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 transition rounded-xl px-4 py-2.5 text-white font-semibold shadow-sm flex items-center justify-center gap-2"
+          >
+            <i class="fa-solid fa-magnifying-glass"></i>
+            計算 BMI
+          </button>
+
+          <section id="resultSection" class="mt-6 hidden">
+            <div class="rounded-2xl bg-gray-50 border border-gray-200 p-4">
+              <div class="text-sm text-gray-600 flex items-center gap-2">
+                <i class="fa-solid fa-chart-line text-blue-600"></i>
+                你的 BMI
+              </div>
+              <div class="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <div class="text-4xl font-extrabold text-gray-900 leading-none">
+                  <span id="bmiValue">0.0</span>
+                </div>
+                <div class="text-sm text-gray-600">（小數點後一位）</div>
+              </div>
+              <div class="mt-4 text-gray-900 font-semibold text-lg">
+                健康狀態：<span id="statusText" class="text-blue-700">-</span>
+              </div>
+            </div>
+          </section>
+        </form>
+      </section>
+
+      <p class="mt-4 text-xs text-gray-500 text-center">
+        分級依常見成人 BMI 標準：&lt;18.5 過輕、18.5–24.9 正常、25–29.9 過重、≥30 肥胖。
+      </p>
+    </main>
+
+    <script>
+      const form = document.getElementById('bmiForm');
+      const heightInput = document.getElementById('heightCm');
+      const weightInput = document.getElementById('weightKg');
+      const errorMessage = document.getElementById('errorMessage');
+      const errorMessageText = document.getElementById('errorMessageText');
+
+      const resultSection = document.getElementById('resultSection');
+      const bmiValueEl = document.getElementById('bmiValue');
+      const statusTextEl = document.getElementById('statusText');
+
+      function clearErrorText() {
+        errorMessageText.textContent = '';
+        errorMessage.classList.add('hidden');
+      }
+
+      function showSweetError(message) {
+        // SweetAlert2 內建 error 圖示與紅色叉叉動畫
+        Swal.fire({
+          icon: 'error',
+          title: '輸入錯誤',
+          text: message,
+          confirmButtonText: '確定',
+        });
+      }
+
+      function isPositiveFiniteNumber(n) {
+        return Number.isFinite(n) && n > 0;
+      }
+
+      function getCategoryByBmi(bmi) {
+        if (bmi < 18.5) return '體重過輕';
+        if (bmi < 24.9) return '正常';
+        if (bmi < 29.9) return '過重';
+        return '肥胖';
+      }
+
+      function calculateBmi() {
+        // 若按鈕重複點擊，先清掉舊結果/錯誤，避免視覺誤導
+        clearErrorText();
+        resultSection.classList.add('hidden');
+
+        const heightRaw = heightInput.value.trim();
+        const weightRaw = weightInput.value.trim();
+
+        if (!heightRaw || !weightRaw) {
+          showSweetError('請輸入身高與體重數值。');
+          return;
+        }
+
+        const heightCm = Number(heightRaw);
+        const weightKg = Number(weightRaw);
+
+        if (!isPositiveFiniteNumber(heightCm) || !isPositiveFiniteNumber(weightKg)) {
+          showSweetError('身高與體重需為有效的數字，且必須大於 0。');
+          return;
+        }
+
+        const heightM = heightCm / 100;
+        const bmi = weightKg / (heightM * heightM);
+
+        if (!Number.isFinite(bmi)) {
+          showSweetError('計算失敗，請再檢查輸入值。');
+          return;
+        }
+
+        const category = getCategoryByBmi(bmi);
+
+        bmiValueEl.textContent = bmi.toFixed(1);
+        statusTextEl.textContent = category;
+        resultSection.classList.remove('hidden');
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        calculateBmi();
+      });
+    </script>
+  </body>
+</html>
